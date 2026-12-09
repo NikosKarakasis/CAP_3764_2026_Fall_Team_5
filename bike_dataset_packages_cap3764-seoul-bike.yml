@@ -24,6 +24,9 @@ dependencies:
   - ipykernel=7.3.0
   # API
   - fastapi=0.165.2
-  - uvicorn=0.56.0
+  - uvicorn>=0.30
   - pydantic=2.14.4
   - joblib=1.6.0
+    # Streamlit app
+  - streamlit>=1.50
+  - requests>=2.32

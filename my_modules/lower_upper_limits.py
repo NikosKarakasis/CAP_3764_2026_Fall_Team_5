@@ -3,24 +3,24 @@ import pandas as pd
 def quartile_limits(df):
 
     """
+    Compute Tukey's fences (outlier limits) for numeric data.
 
-    Removes outliers from SeoulBikeData.csv columns.
-    
-    Using the Q1, Q2, and IQR taken from the dataframe,
-    Tukey's fence rule is used to find the upper and
-    lowe limits of columns.
+    Uses the first and third quartiles (Q1, Q3) and the
+    interquartile range IQR = Q3 - Q1:
+    lower = Q1 - 1.5 * IQR, upper = Q3 + 1.5 * IQR.
+    The data itself is not changed; use the limits to find,
+    remove or clip outliers.
 
     Parameters
     ----------
-    path: DataFrame
-        Path to the CSV file or specific columns. Can only
-        handle quantitative columns.
+    df : pandas.Series or pandas.DataFrame
+        Numeric column(s), e.g. df["wind_speed"].
 
     Returns
     -------
-    pandas.DataFrame
-        The upper and lower limits of columns.
-
+    tuple
+        (lower_limit, upper_limit): floats for a Series,
+        or Series with one value per column for a DataFrame.
     """
 
     Q1 = df.quantile(0.25)

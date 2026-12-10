@@ -3,31 +3,23 @@ import pandas as pd
 def load_seoul_bike_data(file_path):
 
     """
-    
     Load the SeoulBikeData.csv dataset from a CSV file.
 
-    The function encoding cp949 tells pandas to interpret
-    the bytes in standard windows Korean code.
-
-    Changes "Date" column from it's dtype to a standardized
-    datetime objects.
-
-    Replaces the names of each column with it's same name in
-    underscore by hand and changes some Korean symbols into
-    US-style letters.
+    The file is read with the cp949 encoding (standard Windows Korean),
+    the "Date" column is converted to datetime (day first), and every
+    column is renamed to snake_case. This also replaces the Korean
+    degree symbol in the temperature column names.
 
     Parameters
     ----------
-    df: DataFrame
+    file_path : str or pathlib.Path
         Path to the CSV file.
 
     Returns
     -------
     pandas.DataFrame
-        The standardized "Date" column, and the new names
-        of the columns in lowercase in US-style. The loaded 
-        SeoulBikeData.csv dataset interpreted in korean code.
-
+        The dataset with a datetime "date" column and snake_case
+        column names (e.g. "rented_bike_count", "temperature_c").
     """
 
     df = pd.read_csv(file_path, encoding="cp949")

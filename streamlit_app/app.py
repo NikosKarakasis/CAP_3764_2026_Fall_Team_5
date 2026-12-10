@@ -5,7 +5,7 @@ How it works:
     The user enters data in the browser -> the app sends it to the FastAPI service
     (main.py) -> the API runs the tuned XGBoost model -> the app shows the prediction.
 
-How to run (from the repo root, in two terminals, with the Conda environment active):
+How to run (from the repo root, in two separate terminals, with the Conda environment active):
     1) python -m uvicorn main:app --reload --port 8000   # start the API first
     2) streamlit run streamlit_app/app.py                # then start this app
 """
@@ -87,13 +87,17 @@ with single:
 
         # Weather inputs, spread over 4 columns. The loop creates one number box per field
         # and collects the entered values in the dict `row` (field name -> value).
-        st.markdown("**Weather**")
+        # The weather of the predicted hour is not measured yet when the forecast is made,
+        # so these fields should be filled from a weather forecast (see notebook 02, Section 11).
+        st.markdown("**Weather forecast for this hour**")
+        st.caption("Enter the forecast for the hour you are predicting. If no forecast is available, "
+                   "use the most recent measured weather: in our backtest this raised the error by only about 3%.")
         cols = st.columns(4)
         row = {k: cols[i % 4].number_input(label, lo, hi, default)
                for i, (k, (label, default, lo, hi)) in enumerate(WEATHER.items())}
 
         # Recent-demand inputs, spread over 3 columns, added to the same dict (|= merges dicts)
-        st.markdown("**Recent demand**")
+        st.markdown("**Recent demand** (already observed when the forecast is made)")
         cols = st.columns(3)
         row |= {k: cols[i % 3].number_input(label, 0.0, 4000.0, 700.0)
                 for i, (k, label) in enumerate(DEMAND.items())}
@@ -124,7 +128,8 @@ with batch:
 
     if source == "Pick dates from the dataset":
         st.write("Choose any dates between Dec 8, 2017 and Nov 30, 2018. "
-                 "The app takes the weather and the recent demand for those hours from our dataset.")
+                 "The app takes the weather and the recent demand for those hours from our dataset. "
+                 "These are measured values, so the results show the best case (a perfect weather forecast).")
         picked = st.date_input("Dates to predict", (date(2018, 11, 24), date(2018, 11, 30)),
                                min_value=date(2017, 12, 8), max_value=date(2018, 11, 30))
         if len(picked) == 2:  # while choosing, the picker briefly returns only the start date

@@ -1,5 +1,7 @@
 # Conda environment for CAP 3764 Team 5 – Seoul Bike Sharing Demand
-# Versions match the environment the notebooks were run with.
+# Every package is pinned to major.minor (e.g. pandas=3.0 installs the newest 3.0.x).
+# This keeps results reproducible while letting conda pick the patch build that exists
+# for each operating system (Windows, macOS, Linux).
 # Create:   conda env create -f bike_dataset_packages_cap3764-seoul-bike.yml
 # Activate: conda activate bike_dataset_packages_cap3764-seoul-bike
 # Update:   conda env update -f bike_dataset_packages_cap3764-seoul-bike.yml --prune
@@ -7,26 +9,26 @@ name: bike_dataset_packages_cap3764-seoul-bike
 channels:
   - conda-forge
 dependencies:
-  - python=3.14.7
+  - python=3.14
   # Data handling
-  - pandas=3.0.5
-  - numpy=2.5.2
+  - pandas=3.0
+  - numpy=2.5
   # Visualization
-  - matplotlib=3.11.1
-  - seaborn=0.13.2
-  - plotly=7.1.0
+  - matplotlib=3.11
+  - seaborn=0.13
+  - plotly=7.1
   # Modeling and interpretation
-  - scikit-learn=1.9.1
-  - xgboost=3.4.1
-  - shap=0.54.1
+  - scikit-learn=1.9
+  - xgboost=3.4
+  - shap=0.54
   # Notebooks
-  - jupyterlab=4.6.2
-  - ipykernel=7.3.0
+  - jupyterlab=4.6
+  - ipykernel=7.3
   # API
-  - fastapi=0.165.2
-  - uvicorn>=0.30
-  - pydantic=2.14.4
-  - joblib=1.6.0
-    # Streamlit app
-  - streamlit>=1.50
-  - requests>=2.32
+  - fastapi=0.165
+  - uvicorn=0.56
+  - pydantic=2.14
+  - joblib=1.6
+  # Streamlit app
+  - streamlit=1.68
+  - requests=2.34

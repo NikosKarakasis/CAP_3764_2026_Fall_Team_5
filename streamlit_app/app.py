@@ -97,7 +97,7 @@ with single:
                for i, (k, (label, default, lo, hi)) in enumerate(WEATHER.items())}
 
         # Recent-demand inputs, spread over 3 columns, added to the same dict (|= merges dicts)
-        st.markdown("**Recent demand** (already observed when the forecast is made)")
+        st.markdown("**Recent demand**")
         cols = st.columns(3)
         row |= {k: cols[i % 3].number_input(label, 0.0, 4000.0, 700.0)
                 for i, (k, label) in enumerate(DEMAND.items())}

@@ -24,12 +24,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from api_client import ApiClient, ApiError  # talks to the FastAPI service
-from my_modules.app_features import API_FIELDS, history_to_api_rows, season_from_month
+from my_modules.app_features import API_FIELDS, history_to_api_rows, load_dataset_rows, season_from_month
 
 # ---- Page setup ----
 st.set_page_config(page_title="Seoul Bike Rental Predictor", page_icon="🚲", layout="wide")
 st.title("🚲 Seoul Bike Rental Predictor")
 st.write("Predict how many bikes will be rented in Seoul in a given hour. Predictions come from our FastAPI service.")
+@st.cache_data
+def all_dataset_rows():
+    """API rows for every hour of the dataset. Loaded once, then reused (cached)."""
+    return load_dataset_rows(ROOT / "data" / "SeoulBikeData.csv")
 
 # ---- Connect to the API (sidebar) ----
 # The user can change the API address; the default is where uvicorn runs locally.
@@ -108,30 +112,64 @@ with single:
             st.error(str(e))
 
 # =====================================================================
-# Batch prediction: the user uploads a CSV -> POST /batch_predict
+# Batch prediction: many hours -> POST /batch_predict
 # =====================================================================
 with batch:
-    st.write("Upload **hourly history** (like `data/sample_history.csv`); the app calculates the recent-demand "
-             "fields from earlier rows. A CSV that already has every API field (like `data/sample_api_input.csv`) also works.")
+    # Three ways to get data. "Pick dates" needs no file: it uses the real
+    # weather and demand history from our dataset.
+    source = st.radio("Data source", ["Pick dates from the dataset", "Upload a CSV",
+                                      "Use the sample file (Nov 17–30, 2018)"], horizontal=True)
 
-    # Either upload a file or tick the box to use the sample file in data/
-    file = st.file_uploader("CSV file", type="csv")
-    if st.checkbox("Or use the sample file (Nov 17–30, 2018)"):
-        file = ROOT / "data" / "sample_history.csv"
+    rows = None  # the hours to predict, filled in by one of the three options below
 
-    if file is not None:
-        try:
-            df = pd.read_csv(file)
-            if set(API_FIELDS) <= set(df.columns):
-                # The file already has every API field: use it as it is.
-                # Its real counts (if any) become the "actual" column for comparison.
-                rows = df.rename(columns={"rented_bike_count": "actual"})
-            else:
-                # The file is hourly history: calculate the lag/rolling-mean fields first
-                rows = history_to_api_rows(df)
-        except Exception as e:
-            # Missing columns, wrong format, etc.
-            st.error(f"Couldn't use this file: {e}")
+    if source == "Pick dates from the dataset":
+        st.write("Choose any dates between Dec 8, 2017 and Nov 30, 2018. "
+                 "The app takes the weather and the recent demand for those hours from our dataset.")
+        picked = st.date_input("Dates to predict", (date(2018, 11, 24), date(2018, 11, 30)),
+                               min_value=date(2017, 12, 8), max_value=date(2018, 11, 30))
+        if len(picked) == 2:  # while choosing, the picker briefly returns only the start date
+            start, end = picked
+            rows = all_dataset_rows().loc[str(start):str(end)].reset_index()
+
+    else:
+        if source == "Upload a CSV":
+            st.write("Upload **at least 8 days** of consecutive hourly data (like `data/sample_history.csv`). "
+                     "The first 7 days are used as history for the recent-demand fields, and predictions "
+                     "start on day 8. A CSV that already has every API field (like `data/sample_api_input.csv`) also works.")
+            file = st.file_uploader("CSV file", type="csv")
+        else:
+            file = ROOT / "data" / "sample_history.csv"
+
+        if file is not None:
+            try:
+                df = pd.read_csv(file)
+                if set(API_FIELDS) <= set(df.columns):
+                    # Already in API format: use as is; real counts (if any) become "actual"
+                    rows = df.rename(columns={"rented_bike_count": "actual"})
+                else:
+                    # Hourly history: needs 7 days of history + at least 1 hour to predict
+                    if len(df) < 169:
+                        st.error(f"This file has {len(df)} hours. Please upload at least 8 days "
+                                 "(169+ consecutive hours): the first 7 days are used as history.")
+                        st.stop()
+                    rows = history_to_api_rows(df)
+            except Exception as e:
+                # Missing columns, wrong format, etc.
+                st.error(f"Couldn't use this file: {e}")
+                st.stop()
+
+    if rows is not None:
+        # Rows with blank cells would make the API reject the whole batch,
+        # so skip them and show the user which ones were left out.
+        complete = rows[API_FIELDS].notna().all(axis=1)
+        if (~complete).any():
+            st.warning(f"{(~complete).sum()} row(s) have blank cells and were skipped.")
+            with st.expander("Show skipped rows"):
+                st.dataframe(rows.loc[~complete])
+        rows = rows.loc[complete].reset_index(drop=True)
+
+        if rows.empty:
+            st.error("There are no complete rows to predict.")
             st.stop()
         st.write(f"**{len(rows):,} hours** ready to predict.")
 
@@ -143,7 +181,7 @@ with batch:
                 st.error(str(e))
                 st.stop()
 
-            # If the file has real counts, measure how far off the predictions are
+            # If the data has real counts, measure how far off the predictions are
             if "actual" in rows:
                 err = rows["predicted_rentals"] - rows["actual"]
                 c1, c2 = st.columns(2)

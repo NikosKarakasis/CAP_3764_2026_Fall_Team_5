@@ -3,14 +3,14 @@ from fastapi import FastAPI, HTTPException
 # Import HTMLResponse (return HTML from endpoints) and JSONResponse (return JSON from endpoints)
 from fastapi.responses import HTMLResponse, JSONResponse
 # Import BaseModel (defines data schemas for request bodies)
-from pydantic import BaseModel, Field
-from typing import Literal
+from pydantic import BaseModel
 # Import List (type hint for lists of item)
 from typing import List
 # Load the trained model
 import joblib
 
-# from my_modules.app_input_converter import to_model_row
+# Input schema + translation to the model's columns
+from my_modules.app_input_converter import InputData, to_model_row
 
 import numpy as np
 import pandas as pd
@@ -37,7 +37,6 @@ from pathlib import Path
 # -------------------------------------------------
 # Resolve paths relative to this file so it works from any working directory
 ARTIFACTS_DIR = Path(__file__).resolve().parent / "notebooks"
-FEATURES = joblib.load(ARTIFACTS_DIR / "features.pkl")
 
 # -------------------------------------------------
 # 2-Load trained model
@@ -56,47 +55,8 @@ app = FastAPI(
 # -------------------------------------------------
 # 3-Pydantic models (Define the data your API expects and returns)
 # -------------------------------------------------
-# Input schema for a single observation (defines JSON fields needed to make predictions, which FastAPI uses to validate incoming requests)
-# The values that can be put in the app to send and predict.
-class InputData(BaseModel):
-    hour: int = Field(ge=0, le=23)
-    dayofweek: int = Field(ge=0, le=6)    # 0 = Monday
-    month: int = Field(ge=1, le=12)
-    lag_1: float
-    lag_2: float
-    lag_24: float
-    lag_168: float
-    roll_mean_24: float
-    roll_mean_168: float
-    temperature_c: float
-    humidity: float
-    wind_speed: float
-    visibility: float
-    dew_point_temperature_c: float
-    solar_radiation: float
-    rainfall: float
-    snowfall: float
-    season: Literal["Winter", "Spring", "Summer", "Autumn"]
-    holiday: Literal["Holiday", "No Holiday"]
-    functioning_day: Literal["Yes", "No"]
-
-# The translation step: InputData -> the exact columns the model trained on
-def to_model_row(data: InputData) -> pd.DataFrame:
-    row = data.model_dump()   # turns the Pydantic object into a normal dict
-
-    # pull out the text values (removes them from the dict)
-    season = row.pop("season")
-    holiday = row.pop("holiday")
-    functioning_day = row.pop("functioning_day")
-
-    # add the 0/1 columns, same as get_dummies did in the notebook
-    for s in ["Autumn", "Spring", "Summer", "Winter"]:
-        row[f"season_{s}"] = int(season == s)
-    row["holiday_No Holiday"] = int(holiday == "No Holiday")
-    row["functioning_day_Yes"] = int(functioning_day == "Yes")
-
-    # 1-row DataFrame, columns forced into the training order
-    return pd.DataFrame([row])[FEATURES]
+# InputData (the input schema) and to_model_row (InputData -> model columns)
+# now live in my_modules/app_input_converter.py and are imported at the top.
 
 # Output schema for each prediction in batch mode (each prediction will include the position in the input list and the predicted probability)
 class BatchPredictionItem(BaseModel):
